@@ -1,8 +1,8 @@
 {
   "softwarename": "dtools2",
   "binaryname": "dtools",
-  "goversion": "1.27.2",
-  "versionnumber": "3.4.0",
+  "goversion": "1.27.5",
+  "versionnumber": "3.5.0",
   "defaultreleasenumber": "1",
   "description": "Container and image management tool",
   "maintainer": "J.F.Gratton <jean-francois@famillegratton.net>",

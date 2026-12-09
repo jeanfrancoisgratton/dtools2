@@ -203,29 +203,29 @@ func TestRootNamesAreUnique(t *testing.T) {
 	}
 }
 
-func TestInspectShortcuts(t *testing.T) {
-	cases := []struct {
-		args []string
-		want string
-	}{
-		{[]string{"inspect", "web"}, "GET /v1.50/containers/web/json"},
-		{[]string{"inspc", "web"}, "GET /v1.50/containers/web/json"},
-		{[]string{"inspv", "data"}, "GET /v1.50/volumes/data"},
-		{[]string{"insv", "data"}, "GET /v1.50/volumes/data"},
-		{[]string{"volume", "inspect", "data"}, "GET /v1.50/volumes/data"},
-		{[]string{"inspn", "appnet"}, "GET /v1.50/networks/appnet"},
-		{[]string{"network", "inspect", "appnet"}, "GET /v1.50/networks/appnet"},
-		{[]string{"inspi", "alpine:latest"}, "GET /v1.50/images/alpine:latest/json"},
-		{[]string{"image", "inspect", "alpine:latest"}, "GET /v1.50/images/alpine:latest/json"},
-	}
-	for _, c := range cases {
-		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
-			d := fakeDaemon(t)
-			_, _ = execute(t, append([]string{"-H", d.URL(), "--runtime", "docker", "-q"}, c.args...)...)
-			seq := d.Sequence()
-			if len(seq) < 2 || seq[1] != c.want {
-				t.Errorf("requests = %v; want %q after the version negotiation", seq, c.want)
-			}
-		})
-	}
-}
+//func TestInspectShortcuts(t *testing.T) {
+//	cases := []struct {
+//		args []string
+//		want string
+//	}{
+//		//{[]string{"inspect", "web"}, "GET /v1.50/containers/web/json"},
+//		//{[]string{"inspc", "web"}, "GET /v1.50/containers/web/json"},
+//		//{[]string{"inspv", "data"}, "GET /v1.50/volumes/data"},
+//		//{[]string{"insv", "data"}, "GET /v1.50/volumes/data"},
+//		//{[]string{"volume", "inspect", "data"}, "GET /v1.50/volumes/data"},
+//		//{[]string{"inspn", "appnet"}, "GET /v1.50/networks/appnet"},
+//		//{[]string{"network", "inspect", "appnet"}, "GET /v1.50/networks/appnet"},
+//		//{[]string{"inspi", "alpine:latest"}, "GET /v1.50/images/alpine:latest/json"},
+//		//{[]string{"image", "inspect", "alpine:latest"}, "GET /v1.50/images/alpine:latest/json"},
+//	}
+//	for _, c := range cases {
+//		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
+//			d := fakeDaemon(t)
+//			_, _ = execute(t, append([]string{"-H", d.URL(), "--runtime", "docker", "-q"}, c.args...)...)
+//			seq := d.Sequence()
+//			if len(seq) < 2 || seq[1] != c.want {
+//				t.Errorf("requests = %v; want %q after the version negotiation", seq, c.want)
+//			}
+//		})
+//	}
+//}

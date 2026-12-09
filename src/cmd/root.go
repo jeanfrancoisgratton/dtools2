@@ -199,7 +199,7 @@ func init() {
 	rootCmd.DisableAutoGenTag = true
 	rootCmd.CompletionOptions.DisableDefaultCmd = true
 
-	rootCmd.AddCommand(completionCmd, blListCmd, versionCmd)
+	rootCmd.AddCommand(completionCmd, versionCmd)
 
 	// These only touch local files or a registry, never the daemon
 	markNoBackend(versionCmd, completionCmd, completionBashCmd, completionZshCmd, loginCmd,

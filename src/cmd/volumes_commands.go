@@ -194,7 +194,7 @@ var volumeRestoreCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.AddCommand(volumeCmd, volumeListCmd, volumeRmCmd, volumePruneCmd, rootShortcut("inspv", volumeInspectCmd))
+	rootCmd.AddCommand(volumeCmd, volumeListCmd, volumeRmCmd)
 	volumeCmd.AddCommand(volumeListCmd, volumeRmCmd, volumePruneCmd, volumeCreateCmd, volumeInspectCmd, volumeBackupCmd, volumeRestoreCmd)
 
 	for _, c := range []*cobra.Command{volumeBackupCmd, volumeRestoreCmd} {

@@ -16,9 +16,10 @@ import (
 
 // containerCmd groups container-related subcommands.
 var containerCmd = &cobra.Command{
-	Use:   "container",
-	Short: "Manage containers",
-	Long:  "Manage containers via the Docker/Podman API (pull, list, etc.).",
+	Use:     "container",
+	Aliases: []string{"containers", "cont", "con"},
+	Short:   "Manage containers",
+	Long:    "Manage containers via the Docker/Podman API (pull, list, etc.).",
 }
 
 var containerListCmd = &cobra.Command{
@@ -342,10 +343,8 @@ var containerPortCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.AddCommand(containerCmd, containerListCmd, containerInfoCmd, containerRemoveCmd, containerPauseCmd,
-		containerUnpauseCmd, containerStartCmd, containerStartAllCmd, containerStopCmd, containerStopAllCmd,
-		containerRenameCmd, containerKillCmd, containerKillAllCmd, containerRestartCmd,
-		containerRestartAllCmd, containerAttachCmd, containerInspectCmd, containerPortCmd)
+	rootCmd.AddCommand(containerCmd, containerListCmd, containerRemoveCmd, containerStartCmd,
+		containerStopCmd, containerRenameCmd, containerKillCmd, containerRestartCmd)
 	containerCmd.AddCommand(containerListCmd, containerInfoCmd, containerRemoveCmd, containerPauseCmd,
 		containerUnpauseCmd, containerStartCmd, containerStartAllCmd, containerStopCmd, containerStopAllCmd,
 		containerRenameCmd, containerKillCmd, containerKillAllCmd, containerRestartCmd,

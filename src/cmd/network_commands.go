@@ -170,7 +170,7 @@ var networkInspectCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.AddCommand(networkCmd, networkListCmd, networkRmCmd, rootShortcut("inspn", networkInspectCmd))
+	rootCmd.AddCommand(networkCmd, networkListCmd, networkRmCmd)
 	networkCmd.AddCommand(networkListCmd, networkCreateCmd, networkRmCmd, networkAttachCmd, networkDetachCmd, networkInspectCmd)
 
 	networkDetachCmd.Flags().BoolVarP(&networks.ForceNetworkDetach, "force", "f", false, "force-detach the network from the container")
