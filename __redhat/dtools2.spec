@@ -56,6 +56,11 @@ install -Dpm 0755 %{_builddir}/%{name}-%{version}/%{_binaryname} %{buildroot}%{_
 
 
 %changelog
+* Wed Dec 09 2026 Binary package builder <builder@famillegratton.net> 3.5.0-1
+- enhancement: removed a lot of commands registed at subcommand and root levels; this will unclutter the -h output
+- Merge branch 'main' into develop
+- chore: update changelog for 3.4.0-1
+
 * Tue Nov 10 2026 Binary package builder <builder@famillegratton.net> 3.4.0-1
 - removed dontexec
 - feature: added dtool port
