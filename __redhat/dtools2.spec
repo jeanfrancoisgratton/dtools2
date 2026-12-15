@@ -56,6 +56,11 @@ install -Dpm 0755 %{_builddir}/%{name}-%{version}/%{_binaryname} %{buildroot}%{_
 
 
 %changelog
+* Tue Dec 15 2026 Binary package builder <builder@famillegratton.net> 3.5.1-1
+- housekeeping: ensuring that cicd works, removed un-needed file
+- cosmetic change, added a line after container info
+- chore: update changelog for 3.5.0-1
+
 * Wed Dec 09 2026 Binary package builder <builder@famillegratton.net> 3.5.0-1
 - enhancement: removed a lot of commands registed at subcommand and root levels; this will unclutter the -h output
 - Merge branch 'main' into develop
