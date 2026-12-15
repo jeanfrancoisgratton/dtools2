@@ -5,6 +5,48 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) since version 2.7.1.
 
+## [3.5.1] - 2026-12-15
+
+### Changed
+
+- The extended container information (`dtools container info`) now ends with a blank line, so it no longer runs into the next prompt or command output
+- The `go` directive in `src/go.mod` is now 1.27.5, in line with `go.version` and `dtools2.json`
+
+### Removed
+
+- Stale files that were still in the tree: `docs/ROADMAP.md`, `docs/dtools-go_test_failure.txt` and `src/dtools.json` (a leftover 2.7.2 descriptor, superseded by `dtools2.json`)
+
+## [3.5.0] - 2026-12-09
+
+### Changed
+
+- **Breaking:** `dtools -h` has been decluttered: a number of commands are no longer registered at the root level and are now only available under their group (see *Removed* below for the list and the replacements). Container list, remove, start, stop, kill, restart and rename stay at the root level
+- `container` now also answers to `containers`, `cont` and `con`
+- Go 1.27.5 is now the build toolchain (`go.version`, `dtools2.json`)
+- `version-bump.sh` was rewritten. `-v <version>` bumps the package version, `-r <release>` the release number and `-g <goversion>` the Go version; a flag left out keeps the current value, and `-v` without `-r` resets every distro's release counter to 1
+
+### Added
+
+- Project icon (`images/dtools2_icon.png`)
+
+### Removed
+
+- Root-level forms of these commands; use the group form instead:
+  - `dtools info`, `pause`, `unpause`, `startall`, `stopall`, `killall`, `restartall`, `attach`, `inspect` and `port` → `dtools container <command>`
+  - `dtools load`, `save` and `commit` → `dtools image <command>`
+  - `dtools prune` (volumes) → `dtools volume prune`
+  - the `inspi`, `inspn` and `inspv` / `insv` shortcuts → `dtools image inspect`, `dtools network inspect` and `dtools volume inspect`
+
+## [3.4.0] - 2026-11-10
+
+### Added
+
+- `dtools port CONTAINER [PRIVATE_PORT[/PROTO]]`: lists the published port mappings of a container, like `docker port`. The protocol defaults to `tcp`; exposed ports that are not published are skipped; `--json` and quiet mode are honoured. An unpublished `PRIVATE_PORT` gives a "No such port mapping" warning and an invalid one an error
+
+### Removed
+
+- Arch Linux packaging (`__archlinux/`); the `archlinux` stub is now disabled in `dtools2.json`
+
 ## [3.3.1] - 2026-11-03
 
 ### Changed
