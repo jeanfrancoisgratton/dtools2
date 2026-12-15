@@ -75,5 +75,6 @@ func showExtendedInfo(cInfo ContainerSummary) {
 	fmt.Fprintf(w, "%s\t%s\n", hftx.Blue("Exposed ports"), prettifyPortsList(cInfo.Ports, ", "))
 	fmt.Fprintf(w, "%s\t%s\n", hftx.Blue("Mount points"), prettifyMounts(cInfo.Mounts, ", "))
 	fmt.Fprintf(w, "%s\t%s\n", hftx.Blue("Command"), cInfo.Command)
+	fmt.Fprintf(w, "\n")
 	w.Flush()
 }
