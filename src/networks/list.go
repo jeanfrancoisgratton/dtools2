@@ -101,6 +101,8 @@ func NetworkList(client *rest.Client, outputDisplay bool) ([]NetworkSummary, *ce
 	// 4) Render output
 	tw := table.NewWriter()
 	tw.SetOutputMirror(os.Stdout)
+	tw.SetStyle(table.StyleColoredBlackOnYellowWhite)
+	tw.Style().Color.Header = text.Colors{text.FgHiWhite, text.Bg256Color(58)}
 	tw.AppendHeader(table.Row{"Name", "Driver", "Scope", "Used", "Network ID"})
 
 	if len(ns) == 0 {
@@ -119,27 +121,13 @@ func NetworkList(client *rest.Client, outputDisplay bool) ([]NetworkSummary, *ce
 				inUse = hftx.EnabledSign("")
 			}
 
-			tw.AppendRow(table.Row{
-				n.Name,
-				n.Driver,
-				n.Scope,
-				inUse,
-				displayID,
-			})
+			tw.AppendRow(table.Row{n.Name, n.Driver, n.Scope, inUse, displayID})
 		}
 	}
 
 	tw.SortBy([]table.SortBy{{Name: "Name", Mode: table.Asc}})
-	tw.SetStyle(table.StyleBold)
-	tw.Style().Format.Header = text.FormatDefault
-	tw.SetRowPainter(func(row table.Row) text.Colors {
-		// "In use" column
-		if row[3] == "yes" {
-			return text.Colors{text.FgHiGreen}
-		}
-		return text.Colors{text.FgHiWhite}
-	})
 
 	tw.Render()
+	fmt.Println()
 	return ns, nil
 }

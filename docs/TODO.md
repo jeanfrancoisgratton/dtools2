@@ -1,0 +1,1 @@
+- [ ] Better handling of `dtools stop` / `dtools kill`

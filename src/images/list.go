@@ -8,6 +8,7 @@ package images
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -116,14 +117,10 @@ func ImagesList(client *rest.Client, displayOutput bool) ([]ImageSummary, *ce.Cu
 	// Build and render the table ONCE
 	t := table.NewWriter()
 	t.SetOutputMirror(os.Stdout)
-	t.AppendHeader(table.Row{
-		"Repository/image name",
-		"Image tag",
-		"Image ID",
-		"Creation time",
-		"Size",
-		"# containers",
-	})
+	t.SetStyle(table.StyleColoredBlackOnYellowWhite)
+	t.Style().Color.Header = text.Colors{text.FgHiWhite, text.Bg256Color(18)}
+	t.Style().Format.Header = text.FormatDefault
+	t.AppendHeader(table.Row{"Repository/image name", "Image tag", "Image ID", "Creation time", "Size", "# containers"})
 
 	// When there are no images, append a single empty row to keep the
 	// table borders and layout intact.
@@ -137,14 +134,9 @@ func ImagesList(client *rest.Client, displayOutput bool) ([]ImageSummary, *ce.Cu
 				displayID = displayID[:12]
 			}
 
-			t.AppendRow(table.Row{
-				imgspec.RepoImgName,
-				imgspec.ImgTag,
-				displayID,
-				time.Unix(imgspec.Created, 0).Format("2006.01.02 15:04:05"),
-				formatSize(imgspec.Size),
-				imgspec.Containers,
-			})
+			t.AppendRow(table.Row{imgspec.RepoImgName, imgspec.ImgTag, displayID,
+				time.Unix(imgspec.Created, 0).Format("2006.01.02 15:04:05"), formatSize(imgspec.Size),
+				imgspec.Containers})
 		}
 	}
 
@@ -152,18 +144,7 @@ func ImagesList(client *rest.Client, displayOutput bool) ([]ImageSummary, *ce.Cu
 		{Name: "Repository/image name", Mode: table.Asc},
 		{Name: "Image tag", Mode: table.Asc},
 	})
-	t.SetStyle(table.StyleColoredBlackOnBlueWhite)
-	t.Style().Format.Header = text.FormatDefault
-	t.SetRowPainter(func(row table.Row) text.Colors {
-		switch row[5] {
-		case 0:
-			return text.Colors{text.FgHiWhite}
-		default:
-			//return text.Colors{text.FgHiGreen}
-			return text.Colors{text.FgHiGreen}
-		}
-	})
-
 	t.Render()
+	fmt.Println()
 	return iInfoSlice, nil
 }

@@ -100,6 +100,9 @@ func ListVolumes(client *rest.Client, displayOutput bool) ([]Volume, *ce.CustomE
 	}
 	t := table.NewWriter()
 	t.SetOutputMirror(os.Stdout)
+	t.SetStyle(table.StyleColoredBlackOnYellowWhite)
+	t.Style().Color.Header = text.Colors{text.FgHiWhite, text.Bg256Color(94)}
+
 	t.AppendHeader(table.Row{"Name", "Driver", "Scope", "Created", "RefCount", "Used by"})
 
 	if len(vols) == 0 {
@@ -111,16 +114,20 @@ func ListVolumes(client *rest.Client, displayOutput bool) ([]Volume, *ce.CustomE
 	}
 
 	t.SortBy([]table.SortBy{{Name: "Name", Mode: table.Asc}})
-	t.SetStyle(table.StyleBold)
-	t.Style().Format.Header = text.FormatDefault
 
 	// Paint rows where the volume is used by at least one container.
-	t.SetRowPainter(func(row table.Row) text.Colors {
+	t.SetRowPainter(func(row table.Row, attr table.RowAttributes) text.Colors {
+		fg := text.FgRed
+		// Alternating backgrounds
+		bg := text.Bg256Color(247)
+		if attr.NumberSorted%2 == 0 {
+			bg = text.Bg256Color(249)
+		}
 		// Used by column is now index 5
 		if s, ok := row[5].(string); ok && s != "" {
-			return text.Colors{text.FgHiGreen}
+			fg = text.FgBlack
 		}
-		return nil
+		return text.Colors{fg, bg}
 	})
 
 	t.Render()

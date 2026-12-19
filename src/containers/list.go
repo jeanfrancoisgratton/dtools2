@@ -8,6 +8,7 @@ package containers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -101,6 +102,14 @@ func ListContainers(client *rest.Client, outputDisplay bool) ([]ContainerSummary
 
 	t := table.NewWriter()
 	t.SetOutputMirror(os.Stdout)
+	t.SetStyle(table.StyleColoredYellowWhiteOnBlack)
+	t.Style().Color.Header = text.Colors{text.FgHiWhite, text.Bg256Color(52)}
+	t.Style().Format.Header = text.FormatDefault
+	t.SortBy([]table.SortBy{
+		{Name: "State", Mode: table.Asc},
+		{Name: "Status", Mode: table.Asc},
+		{Name: "Created", Mode: table.Dsc},
+	})
 
 	//stateRow := 0
 	if !ExtendedContainerInfo {
@@ -155,25 +164,34 @@ func ListContainers(client *rest.Client, outputDisplay bool) ([]ContainerSummary
 	t.SortBy([]table.SortBy{
 		{Name: "Name", Mode: table.Asc},
 	})
-	//t.SetStyle(table.StyleColoredBlueWhiteOnBlack)
-	t.SetStyle(table.StyleColoredYellowWhiteOnBlack)
 
-	t.Style().Format.Header = text.FormatDefault
-	//t.SetRowPainter(func(row table.Row) text.Colors {
-	//	switch row[stateRow] {
-	//	case "running":
-	//		//return text.Colors{text.BgBlack, text.FgHiGreen}
-	//		return text.Colors{text.FgHiGreen}
-	//	case "crashed":
-	//		return text.Colors{text.BgBlack, text.FgHiRed}
-	//	case "blocked":
-	//	case "suspended":
-	//	case "paused":
-	//		return text.Colors{text.FgHiYellow}
-	//	}
-	//	return nil
-	//})
+	t.SetRowPainter(table.RowPainterWithAttributes(
+		func(row table.Row, attr table.RowAttributes) text.Colors {
+			fg := text.Fg256Color(0)
+			staterow := 4
 
+			if ExtendedContainerInfo {
+				staterow = 3
+			}
+
+			// Alternating backgrounds
+			bg := text.Bg256Color(244)
+			if attr.NumberSorted%2 == 0 {
+				bg = text.Bg256Color(246)
+			}
+			// VM state foreground
+			switch row[staterow] {
+			case "paused":
+				fg = text.FgHiYellow
+			case "exited":
+				fg = text.Fg256Color(88)
+				//case "Blocked", "Suspended", "Paused":
+				//	fg = text.Fg256Color(58)
+			}
+			return text.Colors{fg, bg}
+		},
+	))
 	t.Render()
+	fmt.Println()
 	return containers, nil
 }
