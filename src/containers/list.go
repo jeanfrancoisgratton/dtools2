@@ -137,7 +137,7 @@ func ListContainers(client *rest.Client, outputDisplay bool) ([]ContainerSummary
 			prettyMounts := prettifyMounts(container.Mounts, "\n")
 
 			if !ExtendedContainerInfo {
-				t.AppendRow([]interface{}{
+				t.AppendRow([]any{
 					container.ID[:10],
 					containerImage,
 					container.Names[0][1:],
@@ -185,6 +185,8 @@ func ListContainers(client *rest.Client, outputDisplay bool) ([]ContainerSummary
 				fg = text.FgHiYellow
 			case "exited":
 				fg = text.Fg256Color(88)
+			case "created":
+				fg = text.Fg256Color(20)
 				//case "Blocked", "Suspended", "Paused":
 				//	fg = text.Fg256Color(58)
 			}
