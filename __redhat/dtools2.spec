@@ -56,6 +56,10 @@ install -Dpm 0755 %{_builddir}/%{name}-%{version}/%{_binaryname} %{buildroot}%{_
 
 
 %changelog
+* Sun Dec 20 2026 Binary package builder <builder@famillegratton.net> 3.6.1-1
+- feature: added a blue color for created containers that haven't been started
+- chore: update changelog for 3.6.0-1
+
 * Sat Dec 19 2026 Binary package builder <builder@famillegratton.net> 3.6.0-1
 - enhancement: colourful list commands
 - Merge branch 'main' into develop
