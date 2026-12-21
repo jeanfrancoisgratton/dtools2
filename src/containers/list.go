@@ -162,7 +162,8 @@ func ListContainers(client *rest.Client, outputDisplay bool) ([]ContainerSummary
 	}
 
 	t.SortBy([]table.SortBy{
-		{Name: "Name", Mode: table.Asc},
+		{Name: "Created", Mode: table.Dsc},
+		{Name: "Name", Mode: table.Dsc},
 	})
 
 	t.SetRowPainter(table.RowPainterWithAttributes(

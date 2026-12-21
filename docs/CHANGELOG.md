@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) since version 2.7.1.
 
+## [3.6.2] - 2026-12-20
+
+### Changed
+
+- `dtools lsc` now sorts container by state (created, exited, paused, etc)
+- build dependencies updated
+
+
 ## [3.6.1] - 2026-12-20
 
 ### Added
