@@ -89,7 +89,7 @@ func NetworkList(client *rest.Client, outputDisplay bool) ([]NetworkSummary, *ce
 			payloadBytes = b
 		}
 
-		hfjson.Print(payloadBytes)
+		_ = hfjson.Print(payloadBytes)
 		return ns, nil
 	}
 
@@ -99,6 +99,7 @@ func NetworkList(client *rest.Client, outputDisplay bool) ([]NetworkSummary, *ce
 	}
 
 	// 4) Render output
+	fmt.Println()
 	tw := table.NewWriter()
 	tw.SetOutputMirror(os.Stdout)
 	tw.SetStyle(table.StyleColoredBlackOnYellowWhite)

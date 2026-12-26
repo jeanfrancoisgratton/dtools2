@@ -98,6 +98,8 @@ func ListVolumes(client *rest.Client, displayOutput bool) ([]Volume, *ce.CustomE
 	if rest.QuietOutput {
 		return vols, nil
 	}
+
+	fmt.Println()
 	t := table.NewWriter()
 	t.SetOutputMirror(os.Stdout)
 	t.SetStyle(table.StyleColoredBlackOnYellowWhite)

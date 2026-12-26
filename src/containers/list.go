@@ -100,6 +100,7 @@ func ListContainers(client *rest.Client, outputDisplay bool) ([]ContainerSummary
 		return containers, nil
 	}
 
+	fmt.Println()
 	t := table.NewWriter()
 	t.SetOutputMirror(os.Stdout)
 	t.SetStyle(table.StyleColoredYellowWhiteOnBlack)

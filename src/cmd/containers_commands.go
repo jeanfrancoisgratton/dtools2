@@ -343,8 +343,8 @@ var containerPortCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.AddCommand(containerCmd, containerListCmd, containerRemoveCmd, containerStartCmd,
-		containerStopCmd, containerRenameCmd, containerKillCmd, containerRestartCmd)
+	rootCmd.AddCommand(containerCmd, containerListCmd, containerRemoveCmd, containerStartCmd, containerStopCmd,
+		containerRenameCmd, containerKillCmd, containerRestartCmd, containerPauseCmd, containerUnpauseCmd)
 	containerCmd.AddCommand(containerListCmd, containerInfoCmd, containerRemoveCmd, containerPauseCmd,
 		containerUnpauseCmd, containerStartCmd, containerStartAllCmd, containerStopCmd, containerStopAllCmd,
 		containerRenameCmd, containerKillCmd, containerKillAllCmd, containerRestartCmd,
