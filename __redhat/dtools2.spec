@@ -56,6 +56,10 @@ install -Dpm 0755 %{_builddir}/%{name}-%{version}/%{_binaryname} %{buildroot}%{_
 
 
 %changelog
+* Fri Dec 25 2026 Binary package builder <builder@famillegratton.net> 3.7.0-1
+- pause/unpause promoted to root-level command, cleaner output on ls commands
+- chore: update changelog for 3.6.2-1
+
 * Sun Dec 20 2026 Binary package builder <builder@famillegratton.net> 3.6.2-1
 - containers in 'dtools lsc' are now sorted by state
 - chore: update changelog for 3.6.1-1
