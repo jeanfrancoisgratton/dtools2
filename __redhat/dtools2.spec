@@ -56,6 +56,11 @@ install -Dpm 0755 %{_builddir}/%{name}-%{version}/%{_binaryname} %{buildroot}%{_
 
 
 %changelog
+* Sun Dec 27 2026 Binary package builder <builder@famillegratton.net> 3.8.0-1
+- dtools vol backup/restores now preserves the volume's options and configs
+- housekeeping : version bump
+- chore: update changelog for 3.7.0-1
+
 * Fri Dec 25 2026 Binary package builder <builder@famillegratton.net> 3.7.0-1
 - pause/unpause promoted to root-level command, cleaner output on ls commands
 - chore: update changelog for 3.6.2-1
