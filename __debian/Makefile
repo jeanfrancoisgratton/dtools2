@@ -20,7 +20,7 @@ CONTROL   := control
 NAME      := $(shell awk -F': +' '/^Package:/{print $$2}'      $(CONTROL))
 VERSION   := $(shell awk -F': +' '/^Version:/{print $$2}'      $(CONTROL))
 ARCH      := $(shell awk -F': +' '/^Architecture:/{print $$2}' $(CONTROL))
-BINARY    := $(NAME)
+BINARY    := dtools
 
 # control's Version is "<upstream>-<debian revision>" (e.g. 2.8.0-1); the
 # binary should only ever report the upstream part, independent of this

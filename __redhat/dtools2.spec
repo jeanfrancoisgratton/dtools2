@@ -7,10 +7,11 @@
 %define _arch x86_64
 %define _binaryname dtools
 
-Name:       dtools
+Name:       dtools2
 Version:    %{_version}
 Release:    %{_rel}
 Summary:    docker/podman client
+Obsoletes:  dtools < 3.9.0
 
 Group:      containers
 License:    GPL2.0
