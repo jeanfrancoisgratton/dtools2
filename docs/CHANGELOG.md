@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+
+## [3.8.0] - 2026-12-27
+
+### Added
+
+- `volume backup` now saves the volume configuration (driver, driver options, labels) in the archive, as a `.dtools-volume.json` entry ahead of the volume content
+- `volume restore` creates a missing volume with that configuration. The `com.docker.volume.anonymous` label is not carried over, as it would make the restored volume prunable as an anonymous one
+- `volume restore` warns when the target volume already exists with a configuration different from the archived one
+- README: a *Caveats* section for `volume backup` / `restore`: UID/GID preservation is not guaranteed, extended attributes are not preserved, driver options are restored verbatim, etc.
+
+### Changed
+
+- `volume restore` no longer deletes and re-creates an existing volume: the volume is kept, configuration included, and only its content is wiped
+- Archives made before 3.8.0 are restored as before (a missing volume then gets the daemon defaults); older releases restore 3.8.0 archives fine, ignoring the configuration entry
+
+### Fixed
+
+- `volume backup` on a volume that does not exist silently created an empty volume, and reported its empty archive as a successful backup; it now fails
+- `volume restore` destroyed the volume before noticing that the archive was corrupted or not compressed as its name says; the archive is now checked before any container is stopped or the volume is touched
+- `volume restore` onto an existing volume lost its driver, driver options and labels, as the volume was re-created with the daemon defaults
+- `volume restore` onto an existing volume backed by a bind mount or a network share merged the archive into the previous content, since deleting such a volume does not delete its content
+
+
+## [3.7.0] - 2026-12-25
+
+
 ### Changed
 
 - `container pause` / `container unpause` are now promoted to root-level commands

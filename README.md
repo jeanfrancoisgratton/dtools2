@@ -357,21 +357,38 @@ dtools volume backup pgdata pgdata.tar.gz
 dtools volume restore pgdata pgdata.tar.gz
 ```
 
-The volume is attached to a temporary container (`alpine:latest` by default, pulled if missing) mounted at `/data`, and the archive is transferred through the daemon's container archive API. This works the same against a local or a remote daemon: the archive always lives on the machine running `dtools`.
+The volume is attached to a temporary container (`alpine:latest` by default, pulled if missing) mounted at `/data`, and the archive is transferred through the daemon's container archive API. This works the same against a local or a remote daemon: the archive always lives on the machine running `dtools`, so restoring onto another daemon only takes pointing `dtools` at it.
 
 - **Compression** follows the archive name: `.tar` (raw), `.gz`/`.tgz` (gzip), `.xz`/`.txz` (xz). A name with none of these suffixes gets `.tar` appended.
-- **Archive layout:** entries are rooted at `data/` (e.g. `data/pg_data/...`); `restore` expects that same layout.
+- **Archive layout:** the first entry, `.dtools-volume.json`, holds the volume configuration (driver, driver options, labels); the volume content follows, rooted at `data/` (e.g. `data/pg_data/...`). Archives made before 3.8.0 have no configuration entry and are restored just the same; conversely, older releases restore newer archives fine, ignoring the configuration.
+- **Backup** fails on a volume that does not exist, rather than archiving an empty one.
 - **Attached containers:** running containers using the volume are stopped for the duration of the operation, then restarted.
-- **Restore is destructive:** the volume is deleted and re-created, so its previous content is replaced, not merged. If the volume is still referenced by (stopped) containers, the daemon refuses its deletion and its content is wiped instead.
+- **Restore replaces the volume content**, it does not merge into it:
+  - a **missing volume** is created with the archived configuration (the daemon defaults for an archive without one). The `com.docker.volume.anonymous` label is not carried over: it would make the restored volume prunable by a default `volume prune`;
+  - an **existing volume** keeps its own configuration, and only its content is wiped. Should that configuration differ from the archived one, a warning says so: remove the volume beforehand to have it re-created as archived.
+- **The archive is checked first:** an unreadable, corrupted or truncated archive is reported before any container is stopped or the volume is touched.
 - **Blacklisted volumes** are restored anyway, with a warning: a restore replaces the data rather than disposing of it.
-- **On failure:** `backup` removes the temporary container and any partial archive, then restarts the stopped containers. `restore` does the same if the failure happens before the volume is reset; past that point, the volume might be empty or partially restored, so the containers are deliberately **left stopped** and listed in a warning.
+- **On failure:** `backup` removes the temporary container and any partial archive, then restarts the stopped containers. `restore` does the same if the failure happens before the volume is wiped or created; past that point, the volume might be empty or partially restored, so the containers are deliberately **left stopped** and listed in a warning.
 
 | Flag | Short | Default | Description |
 |---|---|---|---|
 | `--image IMAGE` | `-i` | `alpine:latest` | Image used for the temporary container |
 | `--no-cleanup` | `-n` | `false` | Do not remove the temporary container afterwards |
 
-Timeouts are the global `--fast-fail` and `--session-timeout` flags; raise the latter for very large volumes.
+Timeouts are the global `--fast-fail` and `--session-timeout` flags. The latter (30 minutes by default) bounds the whole archive transfer: raise it, or disable it with `--session-timeout 0`, for very large volumes.
+
+#### Caveats
+
+- **File ownership (UID/GID) is preserved on a best-effort basis, it is not guaranteed.** Ownership is stored numerically in the archive and re-applied by the daemon on restore. With Docker Engine and the default `local` driver, it comes back exactly as it was, but:
+  - **IDs are numeric, not user names.** A file owned by UID 999 is restored owned by UID 999, whoever that is on the target. If the image using the volume runs its service under another UID there (another variant or version of the image: the Debian-based `postgres` image uses UID 999, the Alpine-based one UID 70), the service cannot use its own files.
+  - **User namespaces** (`userns-remap`, rootless Docker, rootless Podman) translate IDs through the daemon's mapping, on both ends. An ID with no mapping on the target daemon makes the restore fail.
+  - **Filesystems without full ownership semantics** (NFS exports with `root_squash`, CIFS/SMB shares whose ownership comes from mount options, FAT/exFAT, some volume plugins) do not let the daemon set the archived ownership: the restore fails, or the files end up owned by whatever the filesystem imposes.
+  - **Podman:** `dtools` backup and restore are tested against Docker Engine. Check the ownership of a restored volume before relying on it with Podman.
+- **Extended attributes, ACLs and SELinux labels are not preserved:** the daemon's archive API only carries file capabilities (`security.capability`). Restored files get the volume's default SELinux context; relabel with `:z`/`:Z` when mounting, as usual.
+- **Driver options are restored verbatim.** A volume backed by a bind mount (`-o device=/srv/git`) or a network share (`-o addr=...`) is re-created pointing at that same path or share, which must exist on the target host and be the intended one. Restoring such an archive under another name on the *same* host gives a volume using the very same directory as the original. Third-party drivers must be installed on the target daemon.
+- **Stop timeout:** attached containers are stopped with the daemon's default timeout (10 seconds, unless the container sets its own). Stop the services needing longer to shut down cleanly (Nexus recommends 120 seconds) beforehand, with `dtools stop -t 120 ...`: `backup`/`restore` only stop and restart running containers.
+- **Sockets** are skipped, and **sparse files** are restored fully allocated (same content, more disk space).
+- **Only the volume is archived:** the configuration of the containers using it (image and version, environment, ports, networks, other mounts) is not.
 
 ---
 
