@@ -147,7 +147,10 @@ var volumeBackupCmd = &cobra.Command{
 	Use:     "backup <volume> <archive.tar[.gz]>",
 	Example: "dtools volume backup my-volume my-volume.tar.gz",
 	Short:   "Backup a volume into a tarball",
-	Args:    cobra.ExactArgs(2),
+	Long: `Backup a volume into a tarball.
+The volume configuration (driver, driver options, labels) is saved in the archive along with its content.
+Running containers using the volume are stopped for the duration of the backup, then restarted.`,
+	Args: cobra.ExactArgs(2),
 	Run: func(cmd *cobra.Command, args []string) {
 		if activeBackend == nil {
 			reportError("Backend not initialized")
@@ -171,8 +174,9 @@ var volumeRestoreCmd = &cobra.Command{
 	Use:     "restore <volume> <archive.tar[.{g|x}z]>",
 	Example: "dtools volume restore my-volume my-volume.tar.gz",
 	Short:   "Restore a volume from a tarball",
-	Long: `Restore a volume from a tarball.
-		The volume is destroyed and re-created before the restore.`,
+	Long: `Restore a volume from a tarball, replacing its content.
+A missing volume is created with the configuration (driver, driver options, labels) saved in the archive.
+An existing volume keeps its own configuration: only its content is wiped before the restore.`,
 	Args: cobra.ExactArgs(2),
 	Run: func(cmd *cobra.Command, args []string) {
 		if activeBackend == nil {

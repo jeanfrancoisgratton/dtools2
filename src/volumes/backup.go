@@ -24,6 +24,8 @@ import (
 // volume's own content, rooted at "data/..." (e.g. "data/pg_data/..."), not the rest of the temp
 // container's filesystem. This matches the restore side which PUTs to ?path=/, causing "data/" to
 // land at /data/.
+// The archive's first entry is the volume configuration (see backup_metadata.go), which restore
+// uses to re-create a missing volume with the same driver, driver options and labels.
 //
 // Should anything fail once the attached containers are stopped, they are restarted:
 // a backup never alters the volume, so this is always safe.
@@ -34,6 +36,17 @@ func BackupVolume(client *rest.Client, volumeName, archivePath string) *ce.Custo
 		fmt.Println(hftx.InProgressSign(fmt.Sprintf("Backing up %s to %s", volumeName, archivePath)))
 		showTimeoutNotes()
 	}
+	// The volume must be looked up first: the temp container would otherwise silently create a
+	// missing volume, and its empty archive would pass for a valid backup
+	vol, found, verr := getVolume(client, volumeName)
+	if verr != nil {
+		return verr
+	}
+	if !found {
+		return fail("Unable to back up the volume", fmt.Sprintf("volume %s does not exist", volumeName))
+	}
+	vol.Name = volumeName // what the temp container binds; the inspect reply carries the same name
+
 	attachedContainers, err := getContainersUsingVolume(client, volumeName)
 	if !rest.QuietOutput {
 		showAttachedContainers(attachedContainers)
@@ -51,7 +64,7 @@ func BackupVolume(client *rest.Client, volumeName, archivePath string) *ce.Custo
 		}
 	}
 
-	if e := backupToArchive(client, volumeName, archivePath); e != nil {
+	if e := backupToArchive(client, vol, archivePath); e != nil {
 		restartAfterFailure(client, attachedContainers)
 		return e
 	}
@@ -70,20 +83,20 @@ func BackupVolume(client *rest.Client, volumeName, archivePath string) *ce.Custo
 }
 
 // backupToArchive handles the temp container lifecycle and the archive transfer
-func backupToArchive(client *rest.Client, volumeName, archivePath string) *ce.CustomError {
+func backupToArchive(client *rest.Client, vol Volume, archivePath string) *ce.CustomError {
 	// Create a temp container bound to the volume and start it
 	if !rest.QuietOutput {
-		fmt.Println(hftx.InProgressSign(fmt.Sprintf("Creating and starting a temp Alpine container to temporarily attach the volume %s", volumeName)))
+		fmt.Println(hftx.InProgressSign(fmt.Sprintf("Creating and starting a temp Alpine container to temporarily attach the volume %s", vol.Name)))
 	}
 	if e := ensureImageExists(client, BackupImage); e != nil {
 		return e
 	}
-	containerID, cerr := startTempContainer(client, BackupImage, volumeName)
+	containerID, cerr := startTempContainer(client, BackupImage, vol.Name)
 	if cerr != nil {
 		return cerr
 	}
 
-	if e := downloadArchive(client, containerID, archivePath); e != nil {
+	if e := downloadArchive(client, containerID, archivePath, vol); e != nil {
 		// Never leave a truncated archive behind: it would look like a valid backup
 		_ = os.Remove(archivePath)
 		cleanupTempContainer(client, containerID)
@@ -101,7 +114,7 @@ func backupToArchive(client *rest.Client, volumeName, archivePath string) *ce.Cu
 	return nil
 }
 
-func downloadArchive(client *rest.Client, containerID, archivePath string) *ce.CustomError {
+func downloadArchive(client *rest.Client, containerID, archivePath string, vol Volume) *ce.CustomError {
 	// Request path=/data (the volume's bind mount point, see createTempContainer) so the tar
 	// stream only contains the volume's own content, rooted as "data/..." — not the rest of the
 	// temp container's filesystem (which would include /etc, /bin, etc. and break restore, since
@@ -144,7 +157,10 @@ func downloadArchive(client *rest.Client, containerID, archivePath string) *ce.C
 		writer = compressor
 	}
 
-	// Directly copy the daemon's tar stream to the destination (raw or compressed)
+	// The volume configuration goes first, then the daemon's tar stream is copied as-is
+	if werr := writeMetadataEntry(writer, vol); werr != nil {
+		return fail("Failed to write the volume configuration to the archive", werr.Error())
+	}
 	if _, werr := io.Copy(writer, resp.Body); werr != nil {
 		return fail("Failed to write data to archive", werr.Error())
 	}

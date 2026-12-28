@@ -130,7 +130,7 @@ func TestAdapterForwarding(t *testing.T) {
 		{"volumes prune", func(b backend.Backend) { vols(b).Prune() }, "GET /v1.50/volumes"},
 		{"volumes create", func(b backend.Backend) { vols(b).Create("v") }, "POST /v1.50/volumes/create"},
 		{"volumes inspect", func(b backend.Backend) { vols(b).Inspect("v") }, "GET /v1.50/volumes/v"},
-		{"volumes backup", func(b backend.Backend) { vols(b).Backup("v", filepath.Join(tmp, "b.tar")) }, "GET /v1.50/containers/json"},
+		{"volumes backup", func(b backend.Backend) { vols(b).Backup("v", filepath.Join(tmp, "b.tar")) }, "GET /v1.50/volumes/v"},
 		// A missing archive is detected before any request
 		{"volumes restore", func(b backend.Backend) { vols(b).Restore("v", filepath.Join(tmp, "missing.tar")) }, ""},
 		{"system rms", func(b backend.Backend) { b.System().RmContainers() }, "GET /v1.50/containers/json"},

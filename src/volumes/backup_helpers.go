@@ -302,52 +302,8 @@ func cleanupTempContainer(client *rest.Client, id string) {
 	showDiscardedError(stopAndRemoveContainer(client, id))
 }
 
-// resetVolume gives restore an empty volume to work with.
-// The volume is deleted and re-created when possible. If it is still referenced by (stopped)
-// containers, the daemon refuses the deletion (HTTP 409); its content is then wiped instead.
-func resetVolume(client *rest.Client, volume, image string) *ce.CustomError {
-	if !rest.QuietOutput {
-		fmt.Println(hftx.InProgressSign(fmt.Sprintf("Deleting and recreating volume %s", hftx.Green(volume))))
-	}
-
-	resp, err := client.Do(rest.Context, http.MethodDelete, "/volumes/"+volume, nil, nil, nil)
-	if err != nil {
-		return fail("Error deleting the volume", err.Error())
-	}
-	status := resp.StatusCode
-	serr := checkStatus(resp, http.StatusNoContent, http.StatusNotFound)
-	resp.Body.Close()
-
-	switch {
-	case status == http.StatusConflict:
-		if !rest.QuietOutput {
-			fmt.Println(hftx.InfoSign(fmt.Sprintf("Volume %s is still referenced by containers, wiping its content instead", volume)))
-		}
-		return wipeVolume(client, volume, image)
-	case serr != nil:
-		return fail("Error deleting the volume", serr.Error())
-	}
-
-	buf, jerr := json.Marshal(map[string]string{"Name": volume})
-	if jerr != nil {
-		return fail("Error marshalling json", jerr.Error())
-	}
-
-	headers := http.Header{}
-	headers.Set("Content-Type", "application/json")
-
-	resp, err = client.Do(rest.Context, http.MethodPost, "/volumes/create", nil, bytes.NewReader(buf), headers)
-	if err != nil {
-		return fail(fmt.Sprintf("Error re-creating the volume %s", volume), err.Error())
-	}
-	defer resp.Body.Close()
-	if serr := checkStatus(resp, http.StatusCreated); serr != nil {
-		return fail(fmt.Sprintf("Error re-creating the volume %s", volume), serr.Error())
-	}
-	return nil
-}
-
-// wipeVolume removes everything inside the volume through a one-shot container
+// wipeVolume removes everything inside the volume through a one-shot container, leaving the volume
+// itself (driver, driver options, labels) untouched
 func wipeVolume(client *rest.Client, volume, image string) *ce.CustomError {
 	title := fmt.Sprintf("Error wiping the volume %s", volume)
 

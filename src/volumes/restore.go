@@ -6,6 +6,7 @@
 package volumes
 
 import (
+	"bufio"
 	"compress/gzip"
 	"dtools2/blacklist"
 	"dtools2/rest"
@@ -25,9 +26,15 @@ import (
 // (e.g. "data/pg_data/..."). We PUT to ?path=/ so "data/" extracts to /data/ inside the volume,
 // matching the original mount point exactly.
 //
-// Failure handling: until the volume is reset, nothing has been altered and the stopped
-// containers are restarted. From then on, the volume might be empty or partially restored, so
-// the containers are left stopped rather than restarted on top of inconsistent data.
+// Since 3.8.0, the archive starts with the volume configuration (see backup_metadata.go); it is
+// stripped from the stream before the upload. A missing volume is created with that configuration.
+// An existing volume is kept as-is, configuration included, and only its content is wiped: deleting
+// it would lose that configuration, and would not even empty a volume backed by a bind mount or a
+// network share, whose content survives the volume's deletion.
+//
+// Failure handling: until the volume is wiped or created, nothing has been altered and the stopped
+// containers are restarted. From then on, the volume might be empty or partially restored, so the
+// containers are left stopped rather than restarted on top of inconsistent data.
 func RestoreVolume(client *rest.Client, volumeName, archivePath string) *ce.CustomError {
 	archivePath = normalizeArchiveName(archivePath)
 
@@ -46,15 +53,38 @@ func RestoreVolume(client *rest.Client, volumeName, archivePath string) *ce.Cust
 		}
 	}
 
-	// Fail early on an unreadable archive, before anything is stopped or deleted
+	// Fail early on an unreadable archive, before anything is stopped or wiped
 	file, oerr := os.Open(archivePath)
 	if oerr != nil {
 		return fail("Unable to open archive", oerr.Error())
 	}
 	defer file.Close()
 
+	stream, serr := decompressedReader(file, archivePath)
+	if serr != nil {
+		return serr
+	}
+	body := bufio.NewReader(stream)
+	meta, merr := readMetadataEntry(body)
+	if merr != nil {
+		return merr
+	}
+	if !rest.QuietOutput {
+		showArchivedConfig(meta)
+	}
+
 	if err := ensureImageExists(client, BackupImage); err != nil {
 		return err
+	}
+
+	existing, exists, verr := getVolume(client, volumeName)
+	if verr != nil {
+		return verr
+	}
+	if exists && meta != nil && !rest.QuietOutput {
+		if diffs := configDifferences(existing, meta.Volume); len(diffs) > 0 {
+			warnConfigDifferences(volumeName, diffs)
+		}
 	}
 
 	// Stop containers using the volume
@@ -75,7 +105,7 @@ func RestoreVolume(client *rest.Client, volumeName, archivePath string) *ce.Cust
 		}
 	}
 
-	if e := restoreFromArchive(client, volumeName, archivePath, file); e != nil {
+	if e := restoreFromArchive(client, volumeName, exists, meta, body); e != nil {
 		warnLeftStopped(volumeName, attachedContainers)
 		return e
 	}
@@ -83,13 +113,35 @@ func RestoreVolume(client *rest.Client, volumeName, archivePath string) *ce.Cust
 	return startContainers(client, attachedContainers)
 }
 
-// restoreFromArchive resets the volume, then uploads the archive through the temp container
-func restoreFromArchive(client *rest.Client, volumeName, archivePath string, file *os.File) *ce.CustomError {
-	// Destroy & recreate the volume before restore
-	if !rest.QuietOutput {
-		fmt.Println(hftx.InProgressSign(fmt.Sprintf("Deleting the volume %s before creating a brand-new restored volume", volumeName)))
+// decompressedReader exposes the raw tar stream of the archive, decompressing it as its name says
+func decompressedReader(file io.Reader, archivePath string) (io.Reader, *ce.CustomError) {
+	switch {
+	case isGzipArchive(archivePath):
+		gr, gerr := gzip.NewReader(file)
+		if gerr != nil {
+			return nil, fail("Unable to create the gzip reader", gerr.Error())
+		}
+		return gr, nil
+	case isXzArchive(archivePath):
+		xzr, xerr := xz.NewReader(file)
+		if xerr != nil {
+			return nil, fail("Unable to create the xz reader", xerr.Error())
+		}
+		return xzr, nil
 	}
-	if e := resetVolume(client, volumeName, BackupImage); e != nil {
+	return file, nil
+}
+
+// restoreFromArchive empties the volume (or creates it), then uploads the archive through the temp container
+func restoreFromArchive(client *rest.Client, volumeName string, exists bool, meta *archiveMetadata, body io.Reader) *ce.CustomError {
+	if exists {
+		if !rest.QuietOutput {
+			fmt.Println(hftx.InProgressSign(fmt.Sprintf("Wiping the content of volume %s", hftx.Green(volumeName))))
+		}
+		if e := wipeVolume(client, volumeName, BackupImage); e != nil {
+			return e
+		}
+	} else if e := createRestoredVolume(client, volumeName, meta); e != nil {
 		return e
 	}
 
@@ -99,7 +151,7 @@ func restoreFromArchive(client *rest.Client, volumeName, archivePath string, fil
 		return cerr
 	}
 
-	if e := uploadArchive(client, containerID, archivePath, file); e != nil {
+	if e := uploadArchive(client, containerID, body); e != nil {
 		cleanupTempContainer(client, containerID)
 		return e
 	}
@@ -112,25 +164,8 @@ func restoreFromArchive(client *rest.Client, volumeName, archivePath string, fil
 	return nil
 }
 
-func uploadArchive(client *rest.Client, containerID, archivePath string, file *os.File) *ce.CustomError {
-	// If compressed, decompress to expose a raw tar stream to the PUT
-	var body io.Reader = file
-	switch {
-	case isGzipArchive(archivePath):
-		gr, gerr := gzip.NewReader(file)
-		if gerr != nil {
-			return fail("Unable to create the gzip reader", gerr.Error())
-		}
-		defer gr.Close()
-		body = gr
-	case isXzArchive(archivePath):
-		xzr, xerr := xz.NewReader(file)
-		if xerr != nil {
-			return fail("Unable to create the xz reader", xerr.Error())
-		}
-		body = xzr
-	}
-
+// uploadArchive PUTs the tar stream (metadata entry already stripped) into the temp container
+func uploadArchive(client *rest.Client, containerID string, body io.Reader) *ce.CustomError {
 	// PUT to path=/ so "data/" entries from the archive land at /data/ inside the volume.
 	q := url.Values{}
 	q.Set("path", "/")

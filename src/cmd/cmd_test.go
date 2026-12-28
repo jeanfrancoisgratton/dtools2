@@ -5,6 +5,7 @@
 package cmd
 
 import (
+	"bytes"
 	"dtools2/internal/testutil"
 	"dtools2/rest"
 	"dtools2/volumes"
@@ -135,6 +136,7 @@ func TestBackendActive(t *testing.T) {
 // End to end through cobra: flags, backend init, VolumeService and the backup itself
 func TestVolumeBackupCommand(t *testing.T) {
 	d := fakeDaemon(t)
+	d.Reply("GET /v1.50/volumes/pgdata", http.StatusOK, map[string]any{"Name": "pgdata", "Driver": "local"})
 	d.Reply("GET /v1.50/containers/json", http.StatusOK, []any{})
 	d.Reply("GET /v1.50/images/json", http.StatusOK, []map[string]any{{"RepoTags": []string{"busybox:1.36"}}})
 	d.Reply("POST /v1.50/containers/create", http.StatusCreated, map[string]string{"Id": "temp1"})
@@ -148,8 +150,9 @@ func TestVolumeBackupCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("vol backup: %v", err)
 	}
-	if fi, err := os.Stat(archive + ".tar"); err != nil || fi.Size() != 1024 {
-		t.Errorf("archive %s.tar: %v; want the 1024-byte stream", archive, err)
+	// The volume configuration entry comes first, then the daemon's stream, unchanged
+	if b, err := os.ReadFile(archive + ".tar"); err != nil || !bytes.HasPrefix(b, []byte(".dtools-volume.json")) || !bytes.HasSuffix(b, make([]byte, 1024)) {
+		t.Errorf("archive %s.tar: %v; want the volume configuration entry, then the 1024-byte stream", archive, err)
 	}
 	if len(d.Calls(http.MethodDelete, "/v1.50/containers/temp1")) != 0 {
 		t.Error("-n: the temp container must be kept")
