@@ -118,4 +118,12 @@ func init() {
 	buildCmd.Flags().StringVar(&run_build.Target, "target", "", "Set the target build stage to build")
 	buildCmd.Flags().StringVar(&run_build.Platform, "platform", "", "Set platform if supported by the daemon")
 	buildCmd.Flags().StringVar(&run_build.Progress, "progress", "auto", "Set type of progress output (auto|plain|tty)")
+
+	// Shell completion: past run's IMAGE comes the command to run in it, nothing to complete there
+	runCmd.ValidArgsFunction = completeArgs(imageNames)
+	buildCmd.ValidArgsFunction = completeArgs(dirCompletion)
+	mustRegisterFlagCompletion(runCmd, "network", networkNames)
+	mustRegisterFlagCompletion(runCmd, "volume", completeRunVolume)
+	mustRegisterFlagCompletion(buildCmd, "progress", cobra.FixedCompletions(
+		[]cobra.Completion{"auto", "plain", "tty"}, cobra.ShellCompDirectiveNoFileComp))
 }

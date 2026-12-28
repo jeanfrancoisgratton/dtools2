@@ -88,4 +88,9 @@ func init() {
 	blCmd.AddCommand(blListCmd, blAddCmd, blRemoveCmd)
 
 	blListCmd.Flags().BoolVarP(&blacklist.AllBlackLists, "all", "a", false, "List all resources")
+
+	// Shell completion: add offers the daemon's resources of RESOURCE_TYPE, rmb the blacklisted ones
+	blListCmd.ValidArgsFunction = completeArgs(blacklistTypes)
+	blAddCmd.ValidArgsFunction = completeVariadic(blacklistTypes, blacklistCandidates)
+	blRemoveCmd.ValidArgsFunction = completeVariadic(blacklistTypes, blacklistedNames)
 }

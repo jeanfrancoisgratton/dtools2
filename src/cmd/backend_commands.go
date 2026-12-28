@@ -37,4 +37,5 @@ var backendActiveCmd = &cobra.Command{
 func init() {
 	rootCmd.AddCommand(backendCmd)
 	backendCmd.AddCommand(backendActiveCmd)
+	backendActiveCmd.ValidArgsFunction = noCompletion
 }

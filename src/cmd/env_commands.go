@@ -82,4 +82,6 @@ func init() {
 	envAddCmd.Flags().StringVarP(&env.RegEntryUsername, "user", "u", "", "registry entry username --> currently unused")
 	envAddCmd.Flags().StringVarP(&env.RegEntryPassword, "passwd", "p", "", "registry entry (encoded) password --> currently unused")
 
+	envRemoveCmd.ValidArgsFunction = noCompletion
+	envAddCmd.ValidArgsFunction = noCompletion
 }

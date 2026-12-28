@@ -4,6 +4,9 @@
 package restbackend
 
 import (
+	"strings"
+
+	"dtools2/backend"
 	"dtools2/containers"
 	"dtools2/rest"
 
@@ -15,6 +18,30 @@ type containerService struct{ client *rest.Client }
 func (s containerService) List(displayOutput bool) *ce.CustomError {
 	_, err := containers.ListContainers(s.client, displayOutput)
 	return err
+}
+
+func (s containerService) Names() ([]backend.NameInfo, *ce.CustomError) {
+	// Completion needs every container, whatever an earlier `lsc -r` left in that global
+	saved := containers.OnlyRunningContainers
+	containers.OnlyRunningContainers = false
+	defer func() { containers.OnlyRunningContainers = saved }()
+
+	list, err := containers.ListContainers(s.client, false)
+	if err != nil {
+		return nil, err
+	}
+	var names []backend.NameInfo
+	for _, c := range list {
+		if len(c.Names) == 0 {
+			continue
+		}
+		desc := c.Image
+		if c.Status != "" {
+			desc += ", " + c.Status
+		}
+		names = append(names, backend.NameInfo{Name: strings.TrimPrefix(c.Names[0], "/"), Desc: desc, State: c.State})
+	}
+	return names, nil
 }
 
 func (s containerService) Info(container string) *ce.CustomError {

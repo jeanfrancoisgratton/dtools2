@@ -117,4 +117,8 @@ func init() {
 	logsCmd.Flags().IntVarP(&extras.LogTail, "tail", "n", -1, "Number of lines to show from the end of the logs (-1 means all)")
 	logsCmd.Flags().BoolVarP(&extras.LogFollow, "follow", "f", false, "Follow log output")
 
+	// Shell completion: past exec's CONTAINER comes the command to run in it, nothing to complete there
+	execCmd.ValidArgsFunction = completeArgs(containerNames(isRunning))
+	logsCmd.ValidArgsFunction = completeArgs(containerNames(nil))
+	copyCmd.ValidArgsFunction = completeCp
 }

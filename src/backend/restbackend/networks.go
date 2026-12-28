@@ -4,6 +4,7 @@
 package restbackend
 
 import (
+	"dtools2/backend"
 	"dtools2/networks"
 	"dtools2/rest"
 
@@ -15,6 +16,18 @@ type networkService struct{ client *rest.Client }
 func (s networkService) List(displayOutput bool) *ce.CustomError {
 	_, err := networks.NetworkList(s.client, displayOutput)
 	return err
+}
+
+func (s networkService) Names() ([]backend.NameInfo, *ce.CustomError) {
+	list, err := networks.NetworkList(s.client, false)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]backend.NameInfo, 0, len(list))
+	for _, n := range list {
+		names = append(names, backend.NameInfo{Name: n.Name})
+	}
+	return names, nil
 }
 
 func (s networkService) Add(networkName string) *ce.CustomError {

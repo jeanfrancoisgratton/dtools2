@@ -216,4 +216,16 @@ func init() {
 	imageCommitCmd.Flags().StringVarP(&commitAuthor, "author", "a", "", "Author (equivalent to docker commit -a)")
 	imageCommitCmd.Flags().StringVarP(&commitMessage, "message", "m", "", "Commit message (equivalent to docker commit -m)")
 	imageCommitCmd.Flags().StringArrayVarP(&commitChanges, "change", "c", nil, "Apply Dockerfile instruction to the created image (equivalent to docker commit -c). Can be specified multiple times")
+
+	// Shell completion: the daemon's images (REPOSITORY:TAG). tag and commit offer them for the new
+	// name too, as a starting point (the shell completes up to their common prefix)
+	imagePullCmd.ValidArgsFunction = completeArgs(imageNames)
+	imagePushCmd.ValidArgsFunction = completeArgs(imageNames)
+	imageTagCmd.ValidArgsFunction = completeArgs(imageNames, imageNames)
+	imageRemoveCmd.ValidArgsFunction = completeVariadic(imageNames)
+	imageLoadCmd.ValidArgsFunction = completeArgs(fileCompletion)
+	imageSaveCmd.ValidArgsFunction = completeVariadic(fileCompletion, imageNames)
+	imageCommitCmd.ValidArgsFunction = completeArgs(containerNames(nil), imageNames)
+	imageInspectCmd.ValidArgsFunction = completeArgs(imageNames)
+	imageListCmd.ValidArgsFunction = noCompletion
 }

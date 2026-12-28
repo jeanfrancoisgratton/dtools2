@@ -72,4 +72,5 @@ func init() {
 	loginCmd.Flags().StringVarP(&loginPassword, "password", "p", "", "Password for the registry")
 	loginCmd.Flags().BoolVar(&loginInsecure, "insecure", false, "Do not verify TLS certificate when using HTTPS")
 	loginCmd.Flags().StringVar(&loginCACertPath, "ca-cert", "", "Path to a custom CA certificate file for the registry")
+	loginCmd.ValidArgsFunction = noCompletion
 }

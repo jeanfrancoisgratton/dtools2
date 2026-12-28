@@ -181,4 +181,14 @@ func init() {
 	networkRmCmd.Flags().BoolVarP(&networks.RemoveBlacklisted, "blacklist", "B", false, "remove network even if blacklisted")
 	networkListCmd.Flags().StringVarP(&extras.OutputFile, "file", "F", "", "Write JSON output to a file")
 	networkListCmd.Flags().StringVar(&extras.OutputFormat, "format", "", "Output only the values for the given field (or comma-separated fields) as plaintext")
+
+	// Shell completion
+	networkRmCmd.ValidArgsFunction = completeVariadic(networkNames)
+	networkAttachCmd.ValidArgsFunction = completeArgs(networkNames, containerNames(nil))
+	networkDetachCmd.ValidArgsFunction = completeArgs(networkNames, containerNames(nil))
+	networkInspectCmd.ValidArgsFunction = completeArgs(networkNames)
+	networkCreateCmd.ValidArgsFunction = noCompletion
+	networkListCmd.ValidArgsFunction = noCompletion
+	mustRegisterFlagCompletion(networkCreateCmd, "driver", cobra.FixedCompletions(
+		[]cobra.Completion{"bridge", "host", "ipvlan", "macvlan", "none", "overlay"}, cobra.ShellCompDirectiveNoFileComp))
 }

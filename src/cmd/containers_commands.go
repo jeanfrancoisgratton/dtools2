@@ -361,4 +361,21 @@ func init() {
 	containerListCmd.Flags().BoolVarP(&containers.ExtendedContainerInfo, "extended", "x", false, "Show extended container info")
 	containerListCmd.Flags().StringVarP(&extras.OutputFile, "file", "F", "", "Write JSON output to a file")
 	containerListCmd.Flags().StringVar(&extras.OutputFormat, "format", "", "Output only the values for the given field (or comma-separated fields) as plaintext")
+
+	// Shell completion: only the containers a command can act on are offered (stopped ones for start...)
+	containerInfoCmd.ValidArgsFunction = completeArgs(containerNames(nil))
+	containerRemoveCmd.ValidArgsFunction = completeVariadic(containerNames(nil))
+	containerPauseCmd.ValidArgsFunction = completeVariadic(containerNames(isRunning))
+	containerUnpauseCmd.ValidArgsFunction = completeVariadic(containerNames(isPaused))
+	containerStartCmd.ValidArgsFunction = completeVariadic(containerNames(isStopped))
+	containerStopCmd.ValidArgsFunction = completeVariadic(containerNames(isUp))
+	containerKillCmd.ValidArgsFunction = completeVariadic(containerNames(isUp))
+	containerRestartCmd.ValidArgsFunction = completeVariadic(containerNames(nil))
+	containerRenameCmd.ValidArgsFunction = completeArgs(containerNames(nil), noCompletion)
+	containerAttachCmd.ValidArgsFunction = completeArgs(containerNames(isRunning))
+	containerInspectCmd.ValidArgsFunction = completeArgs(containerNames(nil))
+	containerPortCmd.ValidArgsFunction = completeArgs(containerNames(isUp), noCompletion)
+	for _, c := range []*cobra.Command{containerListCmd, containerStartAllCmd, containerStopAllCmd, containerKillAllCmd, containerRestartAllCmd} {
+		c.ValidArgsFunction = noCompletion
+	}
 }

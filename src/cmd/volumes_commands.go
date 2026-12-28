@@ -213,4 +213,16 @@ func init() {
 	volumeCreateCmd.Flags().StringVarP(&volumes.CreateVolDriver, "driver", "d", "local", "volume driver")
 	volumeListCmd.Flags().StringVarP(&extras.OutputFile, "file", "F", "", "Write JSON output to a file")
 	volumeListCmd.Flags().StringVar(&extras.OutputFormat, "format", "", "Output only the values for the given field (or comma-separated fields) as plaintext")
+
+	// Shell completion
+	volumeRmCmd.ValidArgsFunction = completeVariadic(volumeNames)
+	volumeInspectCmd.ValidArgsFunction = completeArgs(volumeNames)
+	volumeBackupCmd.ValidArgsFunction = completeArgs(volumeNames, fileCompletion)
+	volumeRestoreCmd.ValidArgsFunction = completeArgs(volumeNames, fileCompletion)
+	for _, c := range []*cobra.Command{volumeCreateCmd, volumeListCmd, volumePruneCmd} {
+		c.ValidArgsFunction = noCompletion
+	}
+	for _, c := range []*cobra.Command{volumeBackupCmd, volumeRestoreCmd} {
+		mustRegisterFlagCompletion(c, "image", imageNames)
+	}
 }

@@ -37,8 +37,19 @@ type Backend interface {
 	FileCopier() (FileCopier, bool)
 }
 
+// NameInfo is one shell-completion candidate: a resource's name, an optional short description
+// (shown next to it by shells supporting descriptions) and, for containers, their state
+// ("running", "paused", "exited", "created", or containerd's "stopped"...)
+type NameInfo struct {
+	Name  string
+	Desc  string
+	State string
+}
+
 type ContainerService interface {
 	List(displayOutput bool) *ce.CustomError
+	// Names lists the containers (all of them, stopped included) for shell completion
+	Names() ([]NameInfo, *ce.CustomError)
 	Info(container string) *ce.CustomError
 	Inspect(id string) *ce.CustomError
 	Remove(containerList []string) *ce.CustomError
@@ -61,6 +72,8 @@ type ImageService interface {
 	Pull(ref string) error
 	Push(ref string) *ce.CustomError
 	List(displayOutput bool) *ce.CustomError
+	// Names lists the tagged images (REPOSITORY:TAG) for shell completion
+	Names() ([]NameInfo, *ce.CustomError)
 	Tag(oldTag, newTag string) *ce.CustomError
 	Remove(imageList []string) *ce.CustomError
 	Load(tarball string) *ce.CustomError
@@ -71,6 +84,8 @@ type ImageService interface {
 
 type NetworkService interface {
 	List(displayOutput bool) *ce.CustomError
+	// Names lists the networks for shell completion
+	Names() ([]NameInfo, *ce.CustomError)
 	Add(networkName string) *ce.CustomError
 	Remove(netList []string) *ce.CustomError
 	Attach(network, container string) *ce.CustomError
@@ -80,6 +95,8 @@ type NetworkService interface {
 
 type VolumeService interface {
 	List(displayOutput bool) *ce.CustomError
+	// Names lists the volumes for shell completion
+	Names() ([]NameInfo, *ce.CustomError)
 	Remove(volList []string) *ce.CustomError
 	Prune() *ce.CustomError
 	Create(volumeName string) *ce.CustomError

@@ -80,4 +80,7 @@ func init() {
 	systemCleanCmd.Flags().BoolVarP(&system.RemoveBlacklisted, "blacklist", "B", false, "remove container even if blacklisted")
 	systemCleanCmd.Flags().BoolVarP(&system.ForceRemove, "force", "f", false, "force removal of container")
 
+	for _, c := range []*cobra.Command{systemRmCmd, systemCleanCmd, sysInfoCmd} {
+		c.ValidArgsFunction = noCompletion
+	}
 }

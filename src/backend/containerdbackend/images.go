@@ -11,6 +11,7 @@ import (
 	"github.com/containerd/containerd/v2/pkg/namespaces"
 	"github.com/jedib0t/go-pretty/v6/table"
 
+	"dtools2/backend"
 	"dtools2/extras"
 	"dtools2/rest"
 
@@ -74,6 +75,18 @@ func (s imageService) listRows() ([]imgRow, *ce.CustomError) {
 		}
 	}
 	return rows, nil
+}
+
+func (s imageService) Names() ([]backend.NameInfo, *ce.CustomError) {
+	rows, cerr := s.listRows()
+	if cerr != nil {
+		return nil, cerr
+	}
+	names := make([]backend.NameInfo, 0, len(rows))
+	for _, r := range rows {
+		names = append(names, backend.NameInfo{Name: r.Name})
+	}
+	return names, nil
 }
 
 func (s imageService) List(displayOutput bool) *ce.CustomError {

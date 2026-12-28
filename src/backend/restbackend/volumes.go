@@ -4,6 +4,7 @@
 package restbackend
 
 import (
+	"dtools2/backend"
 	"dtools2/rest"
 	"dtools2/volumes"
 
@@ -15,6 +16,18 @@ type volumeService struct{ client *rest.Client }
 func (s volumeService) List(displayOutput bool) *ce.CustomError {
 	_, err := volumes.ListVolumes(s.client, displayOutput)
 	return err
+}
+
+func (s volumeService) Names() ([]backend.NameInfo, *ce.CustomError) {
+	list, err := volumes.ListVolumes(s.client, false)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]backend.NameInfo, 0, len(list))
+	for _, v := range list {
+		names = append(names, backend.NameInfo{Name: v.Name})
+	}
+	return names, nil
 }
 
 func (s volumeService) Remove(volList []string) *ce.CustomError {

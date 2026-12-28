@@ -15,6 +15,7 @@ import (
 	"github.com/containerd/errdefs"
 	"github.com/jedib0t/go-pretty/v6/table"
 
+	"dtools2/backend"
 	"dtools2/extras"
 	"dtools2/rest"
 
@@ -85,6 +86,18 @@ func (s containerService) listRows() ([]row, *ce.CustomError) {
 		}
 	}
 	return rows, nil
+}
+
+func (s containerService) Names() ([]backend.NameInfo, *ce.CustomError) {
+	rows, cerr := s.listRows()
+	if cerr != nil {
+		return nil, cerr
+	}
+	names := make([]backend.NameInfo, 0, len(rows))
+	for _, r := range rows {
+		names = append(names, backend.NameInfo{Name: r.ID, Desc: r.Image + ", " + r.Status, State: r.Status})
+	}
+	return names, nil
 }
 
 func (s containerService) List(displayOutput bool) *ce.CustomError {

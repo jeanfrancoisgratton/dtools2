@@ -4,6 +4,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -31,65 +32,12 @@ to the daemon's REST API (local Unix socket or remote TCP, with optional TLS).`,
 			return
 		}
 
-		switch Runtime {
-		case "", "docker", "podman", "containerd":
-			// valid
-		default:
-			reportError(fmt.Sprintf("Unknown --runtime %q: must be one of \"\" (auto), \"docker\", \"podman\", \"containerd\"", Runtime))
+		if err := validateRuntimeFlags(cmd); err != nil {
+			reportError(err.Error())
 			return
 		}
 
-		if Runtime == "containerd" && cmd.Flags().Changed("host") {
-			reportError("--host/-H is not supported with --runtime=containerd: containerd is local-only")
-			return
-		}
-
-		// Auto-detect only makes sense when the user hasn't pinned down where
-		// to connect: an explicit -H means "talk to this REST endpoint", and
-		// falling back to a local containerd if that's unreachable would
-		// silently switch to an unrelated daemon instead of surfacing the
-		// real connection error.
-		autoDetect := Runtime == "" && !cmd.Flags().Changed("host")
-
-		var (
-			b      backend.Backend
-			err    error
-			picked string
-		)
-
-		switch {
-		case Runtime == "containerd":
-			b, err = containerdbackend.New(cmd.Context(), ContainerdSocket, ContainerdNamespace, AllNamespaces)
-
-		case autoDetect:
-			// Probe with a short, throwaway client first: FastFailTimeout also
-			// becomes the transport's ResponseHeaderTimeout for every request
-			// a client ever makes, not just this reachability check. Reusing
-			// the probe's client for the whole session would leave every
-			// later request (pull, delete, ...) with only a few seconds to
-			// receive response headers. So on a successful probe we build a
-			// fresh client with the normal (possibly user-configured) timeout
-			// instead of keeping the probe's client around.
-			probeCfg := restConfigFromFlags()
-			if !cmd.Flags().Changed("fast-fail") {
-				probeCfg.FastFailTimeout = autoDetectProbeTimeout
-			}
-			if _, probeErr := restbackend.New(cmd.Context(), probeCfg); probeErr == nil {
-				b, err = restbackend.New(cmd.Context(), restConfigFromFlags())
-			} else {
-				var cdErr error
-				b, cdErr = containerdbackend.New(cmd.Context(), ContainerdSocket, ContainerdNamespace, AllNamespaces)
-				if cdErr != nil {
-					err = fmt.Errorf("no container runtime found:\n  docker/podman: %s\n  containerd: %s", probeErr, cdErr)
-				} else {
-					picked = " (docker/podman unreachable, fell back to containerd)"
-				}
-			}
-
-		default: // Runtime == "docker" or "podman"
-			b, err = restbackend.New(cmd.Context(), restConfigFromFlags())
-		}
-
+		b, picked, err := newBackend(cmd)
 		if err != nil {
 			reportError("Failed to initialize the backend: " + err.Error())
 			return
@@ -108,6 +56,67 @@ to the daemon's REST API (local Unix socket or remote TCP, with optional TLS).`,
 		activeBackend = b
 		return
 	},
+}
+
+// validateRuntimeFlags rejects --runtime / -H combinations that cannot work
+func validateRuntimeFlags(cmd *cobra.Command) error {
+	switch Runtime {
+	case "", "docker", "podman", "containerd":
+		// valid
+	default:
+		return fmt.Errorf("Unknown --runtime %q: must be one of \"\" (auto), \"docker\", \"podman\", \"containerd\"", Runtime)
+	}
+
+	if Runtime == "containerd" && cmd.Flags().Changed("host") {
+		return errors.New("--host/-H is not supported with --runtime=containerd: containerd is local-only")
+	}
+	return nil
+}
+
+// newBackend connects to the backend selected by the global flags, without printing anything
+// (shell completion shares it, and its stdout must only carry completion candidates).
+// picked is non-empty when auto-detection fell back to containerd.
+func newBackend(cmd *cobra.Command) (b backend.Backend, picked string, err error) {
+	// Auto-detect only makes sense when the user hasn't pinned down where
+	// to connect: an explicit -H means "talk to this REST endpoint", and
+	// falling back to a local containerd if that's unreachable would
+	// silently switch to an unrelated daemon instead of surfacing the
+	// real connection error.
+	autoDetect := Runtime == "" && !cmd.Flags().Changed("host")
+
+	switch {
+	case Runtime == "containerd":
+		b, err = containerdbackend.New(cmd.Context(), ContainerdSocket, ContainerdNamespace, AllNamespaces)
+
+	case autoDetect:
+		// Probe with a short, throwaway client first: FastFailTimeout also
+		// becomes the transport's ResponseHeaderTimeout for every request
+		// a client ever makes, not just this reachability check. Reusing
+		// the probe's client for the whole session would leave every
+		// later request (pull, delete, ...) with only a few seconds to
+		// receive response headers. So on a successful probe we build a
+		// fresh client with the normal (possibly user-configured) timeout
+		// instead of keeping the probe's client around.
+		probeCfg := restConfigFromFlags()
+		if !cmd.Flags().Changed("fast-fail") {
+			probeCfg.FastFailTimeout = autoDetectProbeTimeout
+		}
+		if _, probeErr := restbackend.New(cmd.Context(), probeCfg); probeErr == nil {
+			b, err = restbackend.New(cmd.Context(), restConfigFromFlags())
+		} else {
+			var cdErr error
+			b, cdErr = containerdbackend.New(cmd.Context(), ContainerdSocket, ContainerdNamespace, AllNamespaces)
+			if cdErr != nil {
+				err = fmt.Errorf("no container runtime found:\n  docker/podman: %s\n  containerd: %s", probeErr, cdErr)
+			} else {
+				picked = " (docker/podman unreachable, fell back to containerd)"
+			}
+		}
+
+	default: // Runtime == "docker" or "podman"
+		b, err = restbackend.New(cmd.Context(), restConfigFromFlags())
+	}
+	return b, picked, err
 }
 
 const autoDetectProbeTimeout = 3 * time.Second
@@ -156,6 +165,13 @@ func reportError(err any) {
 const noBackendAnnotation = "dtools/noBackend"
 
 func needsBackend(cmd *cobra.Command) bool {
+	// Cobra's hidden shell-completion command runs the root PersistentPreRun too: connecting there
+	// would probe the daemon on every TAB (even to complete a subcommand's name) and could print
+	// to stdout, which the shell reads as candidates. Completion functions connect on their own
+	// (completionBackend), once the flags of the command being completed are parsed.
+	if cmd.Name() == cobra.ShellCompRequestCmd || cmd.Name() == cobra.ShellCompNoDescRequestCmd {
+		return false
+	}
 	for c := cmd; c != nil; c = c.Parent() {
 		if _, ok := c.Annotations[noBackendAnnotation]; ok {
 			return false
@@ -183,6 +199,8 @@ func rootShortcut(name string, c *cobra.Command) *cobra.Command {
 		Example: c.Example,
 		Args:    c.Args,
 		Run:     c.Run,
+
+		ValidArgsFunction: c.ValidArgsFunction,
 	}
 }
 
@@ -219,4 +237,9 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&ContainerdNamespace, "namespace", "N", containerdbackend.DefaultNamespace, "containerd namespace to operate in (only used with --runtime=containerd)")
 	rootCmd.PersistentFlags().BoolVarP(&AllNamespaces, "all-namespaces", "A", false, "containerd: list across all namespaces instead of just --namespace (list operations only; lifecycle/prune stay scoped to --namespace)")
 
+	mustRegisterFlagCompletion(rootCmd, "runtime", cobra.FixedCompletions(
+		[]cobra.Completion{"docker", "podman", "containerd"}, cobra.ShellCompDirectiveNoFileComp))
+	for _, c := range []*cobra.Command{versionCmd, completionBashCmd, completionZshCmd} {
+		c.ValidArgsFunction = noCompletion
+	}
 }

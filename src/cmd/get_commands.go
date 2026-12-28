@@ -57,4 +57,7 @@ func init() {
 	getTagsCmd.Flags().StringVarP(&env.RegConfigFile, "registryfile", "r", "", "registry config file")
 	getTagsCmd.Flags().StringVarP(&system.JSONoutputfile, "file", "f", "", "send output to file")
 
+	// Shell completion: tags offers the repositories of the default registry's catalog
+	getTagsCmd.ValidArgsFunction = completeArgs(registryRepositories)
+	getCatalogCmd.ValidArgsFunction = noCompletion
 }

@@ -4,6 +4,7 @@
 package restbackend
 
 import (
+	"dtools2/backend"
 	"dtools2/images"
 	"dtools2/rest"
 
@@ -23,6 +24,22 @@ func (s imageService) Push(ref string) *ce.CustomError {
 func (s imageService) List(displayOutput bool) *ce.CustomError {
 	_, err := images.ImagesList(s.client, displayOutput)
 	return err
+}
+
+func (s imageService) Names() ([]backend.NameInfo, *ce.CustomError) {
+	list, err := images.ImagesList(s.client, false)
+	if err != nil {
+		return nil, err
+	}
+	var names []backend.NameInfo
+	for _, img := range list {
+		// ImagesList already has one entry per tag, split into repository and tag
+		if img.RepoImgName == "<none>" || img.ImgTag == "<none>" {
+			continue
+		}
+		names = append(names, backend.NameInfo{Name: img.RepoImgName + ":" + img.ImgTag})
+	}
+	return names, nil
 }
 
 func (s imageService) Tag(oldTag, newTag string) *ce.CustomError {
