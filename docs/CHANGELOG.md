@@ -8,6 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 
+## [3.9.0] - 2026-12-28
+
+### Added
+
+- Shell completion of arguments: TAB now offers the names of the daemon's containers, images, networks and volumes, fetched live from the daemon targeted by the command line (`-H`, `--runtime`)
+  - Container commands only offer the containers they can act on: `start` the stopped ones, `stop` / `kill` / `container port` the running or paused ones, `pause` / `exec` / `container attach` the running ones, `unpause` the paused ones. Each container's image and status is shown next to its name
+  - Commands taking several names (`rmc`, `rmi`, `rmv`, `rmn`, `start`, `stop`...) do not offer the names already typed
+  - `cp` offers `CONTAINER:` for one argument and host files for the other
+  - Flag values: `run --network`, `run -v`, `volume backup` / `restore -i`, `network create --driver`, `build --progress`, `--runtime`
+  - `blacklist add RESOURCE_TYPE` offers the daemon's resources of that type, `blacklist rmb RESOURCE_TYPE` the blacklisted ones, and `get tags` the repositories of the default registry's catalog
+  - Completion scripts installed by earlier versions need not be regenerated
+- README: the `completion` section lists what each argument completes to
+
+### Changed
+
+- **Packaging:** the Debian and Red Hat packages are now named `dtools2`, like the Alpine one (they were named `dtools`). The binary is unchanged: `/opt/bin/dtools`
+  - RPM: `dtools2` obsoletes `dtools` (< 3.9.0), so `dnf upgrade` replaces `dtools` with `dtools2` on its own
+  - deb: `dtools2` conflicts with, replaces and provides `dtools`. apt has no equivalent of RPM's *Obsoletes*, so `apt upgrade` will not switch over: run `apt install dtools2` once on each host, which removes `dtools`
+- Commands that take no resource names (`lsc`, `lsi`, `lsv`, `lsn`, `startall`, `system clean`...) no longer complete local file names on TAB
+- README brought up to date with the code. It no longer documents nonexistent TLS flags (`--ca-cert`, `--cert`, `--key`, `--insecure-skip-verify`), nor claims that every subcommand is also available at the root level, nor that `login` prompts for the username. It now documents `container port`, the `exec -- COMMAND` argument ordering, and the containerd backend's limits (`container port` unsupported, blacklist not enforced)
+
+### Fixed
+
+- Every TAB, even to complete a command's name, connected to the daemon, ignoring the `-H` / `--runtime` typed on the command line. When no runtime answered, each TAB took 5 seconds and printed the connection error to stdout, which the shell took as completion candidates
+
+
 ## [3.8.0] - 2026-12-27
 
 ### Added

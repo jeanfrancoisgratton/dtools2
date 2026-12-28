@@ -57,17 +57,22 @@ Key properties:
 
 ## Building
 
+From the `src/` directory:
+
 ```sh
-./build.sh
+./build.sh                       # builds /opt/bin/dtools
+./build.sh --completion ~/bin    # builds ~/bin/dtools, plus dtools.bash-completion and dtools.zsh-completion
 ```
 
-Or directly:
+`build.sh` runs `go vet` and `go test` first, and stamps the binary with the version from `dtools2.json`. Outside the `main`, `master` and `develop` branches, the binary is named after the branch: `dtools-<branch>`. Or build directly, in which case `dtools version` reports `dev`:
 
 ```sh
 go build -o dtools .
 ```
 
-Requires Go 1.26 or later.
+Requires Go 1.27.5 or later.
+
+Distribution packages are named `dtools2` (Alpine, Debian and Red Hat alike) and install the binary as `/opt/bin/dtools`.
 
 ---
 
@@ -80,21 +85,17 @@ By default `dtools` connects to `unix:///var/run/docker.sock`. Override with:
 - the `--host` / `-H` global flag: `dtools -H tcp://myhost:2376 container lsc`
 - the `DOCKER_HOST` environment variable (same syntax, lower priority than the flag)
 
-Supported URI schemes: `unix://`, `tcp://`, `https://`.
+Supported URI schemes: `unix://`, `tcp://`, `http://`, `https://`. A bare `host:port` is taken as `tcp://host:port`.
 
 `--host` / `-H` only applies to the docker/podman backend — containerd is local-only and has no remote-host equivalent, so `-H` is rejected outright when `--runtime containerd` is set explicitly. See [Container runtimes](#container-runtimes).
 
 ### TLS
 
-When connecting over TCP with `--tls` / `-T`, the following flags apply:
+`--tls` / `-T` makes a `tcp://` host use HTTPS (an `https://` host always does). The daemon's certificate is verified against the system CA store, with TLS 1.2 at least.
 
-| Flag | Description |
-|---|---|
-| `--tls` / `-T` | Enable TLS for the TCP connection |
-| `--ca-cert` | Path to a CA certificate file (for registry login) |
-| `--cert` | Path to the client certificate |
-| `--key` | Path to the client key |
-| `--insecure-skip-verify` | Skip TLS certificate verification |
+Client certificates (mutual TLS), a custom CA and skipping the certificate verification are not available for the daemon connection: there are no flags for them. A daemon whose certificate is signed by a private CA needs that CA in the system store.
+
+`login` has its own `--ca-cert` and `--insecure` flags, which only apply to the registry being logged in to.
 
 ### Default registry
 
@@ -141,7 +142,7 @@ dtools --runtime containerd -A image lsi          # every namespace, with a NAME
 
 ### Capability matrix
 
-Not every command has a containerd equivalent. Commands not listed here (`container`, `image`, `system`) work the same way on all three backends.
+Not every command has a containerd equivalent. Commands not listed here (the rest of `container`, `image` and `system`) work the same way on all three backends.
 
 | Command | docker / podman | containerd |
 |---|---|---|
@@ -155,8 +156,10 @@ Not every command has a containerd equivalent. Commands not listed here (`contai
 | `cp` | ✅ | ❌ not supported — would need a different, snapshot-mount-based mechanism |
 | `image load` / `save` / `commit` | ✅ | ❌ not supported — docker archive format doesn't map to containerd's content store |
 | `container rename` | ✅ | ❌ not supported — a containerd container's ID is its immutable identity |
+| `container port` | ✅ | ❌ not supported — containerd has no port publishing of its own (that's CNI's job) |
+| [Blacklist](#blacklist-feature) protection | ✅ | ❌ not enforced — `rmc`, `rmi`, `system rms` and `system clean` remove blacklisted resources too, and `-B` has no effect |
 
-Unsupported commands print `"<command>" is not supported by the "containerd" backend` instead of failing silently or half-working.
+Unsupported commands report that they are not supported by the containerd backend, instead of failing silently or half-working.
 
 > **Caution on Kubernetes nodes:** containers under `k8s.io` are managed by kubelet. Stopping, killing, or removing one directly through `dtools` fights the reconciler — kubelet will typically restart or recreate it per the pod's restart policy shortly after, the same way a manual `docker kill` would on a Kubernetes node running the Docker Engine. Treat `dtools` on a live K8s node as an inspection tool (list/inspect), not a substitute for `kubectl`.
 
@@ -187,15 +190,26 @@ To print the version, use the `dtools version` subcommand (there is no longer a 
 
 ## Commands
 
-All subcommands can be invoked directly at the root level **or** under their group command. For example, `dtools lsc` and `dtools container lsc` are equivalent.
+Subcommands are invoked under their group command. The most common ones can also be invoked directly at the root level: `dtools lsc` and `dtools container lsc` are equivalent. These root-level shortcuts are:
+
+| Group | Also at the root level |
+|---|---|
+| `container` | `lsc`, `rmc`, `start`, `stop`, `restart`, `kill`, `pause`, `unpause`, `rename` |
+| `image` | `lsi`, `pull`, `push`, `tag`, `rmi` |
+| `volume` | `lsv`, `rmv` |
+| `network` | `lsn`, `rmn` |
+| `system` | `rms`, `clean` |
+| `blacklist` | `lsb` |
+
+Everything else needs its group: `dtools container inspect web`, `dtools image save ...`, `dtools volume backup ...`, `dtools system info`. `run`, `build`, `exec`, `logs`, `cp`, `login` and `version` are root-level commands only.
 
 ---
 
 ### container
 
-> **containerd:** list/inspect/lifecycle (`lsc`, `inspect`, `start`, `stop`, `kill`, `pause`, `unpause`, `rmc`, etc.) are supported. `attach` and `rename` are not — see [Container runtimes](#container-runtimes).
+> **containerd:** list/inspect/lifecycle (`lsc`, `info`, `inspect`, `start`, `stop`, `kill`, `pause`, `unpause`, `rmc`, etc.) are supported. `attach`, `rename` and `port` are not — see [Container runtimes](#container-runtimes).
 
-Manage containers.
+Manage containers. Group aliases: `containers`, `cont`, `con`.
 
 ```
 dtools container SUBCOMMAND [flags]
@@ -219,6 +233,7 @@ dtools container SUBCOMMAND [flags]
 | `rmc CONTAINER…` | | Remove one or more containers |
 | `rename OLD NEW` | | Rename a container |
 | `attach CONTAINER` | | Attach a TTY to a container |
+| `port CONTAINER [PRIVATE_PORT[/PROTO]]` | | List the container's published ports, or the mapping of one of them (e.g. `80/tcp`) |
 
 #### `lsc` flags
 
@@ -319,7 +334,7 @@ dtools volume SUBCOMMAND [flags]
 | `create NAME` | | Create a volume |
 | `rmv VOLUME…` | | Remove one or more volumes |
 | `prune` | | Remove unused volumes |
-| `inspect VOLUME` | `inspv` | Display detailed inspect output |
+| `inspect VOLUME` | `inspv`, `insv` | Display detailed inspect output |
 | `backup VOLUME ARCHIVE` | | Back up a volume into a tarball |
 | `restore VOLUME ARCHIVE` | | Restore a volume from a tarball |
 
@@ -482,7 +497,7 @@ dtools run --rm alpine:latest sh -c 'echo hi'   # -c goes to sh, not dtools
 
 **Exit code.** In attached mode the container process's exit code is propagated to the caller (like `docker run`), so `dtools run` can be used directly in shell conditionals. If `dtools` or the daemon fails to run the container, the exit code is `125`.
 
-> **Planned for 2.9.0.** Additional resource/security flags — `--memory`, `--cpus`, `--cpu-shares`, `--restart`, `--privileged`, `--cap-add`, `--cap-drop`, `--read-only`, `--shm-size`, and `--pids-limit` — are expected to be fully wired up in a future release (likely dtools 2.9.0).
+> **Not supported:** the resource and security flags of `docker run` (`--memory`, `--cpus`, `--cpu-shares`, `--restart`, `--privileged`, `--cap-add`, `--cap-drop`, `--read-only`, `--shm-size`, `--pids-limit`...) are not implemented; only the flags above are.
 
 ---
 
@@ -540,6 +555,12 @@ dtools exec -u root mycontainer id
 | `--interactive` | `-i` | `false` | Keep STDIN open |
 | `--tty` | `-t` | `false` | Allocate a pseudo-TTY |
 | `--user USER` | `-u` | `""` | Run as this user or UID |
+
+**Argument ordering.** Unlike `run`, `exec` keeps reading its own flags after `CONTAINER`: a command carrying flags of its own must come after `--`, or `dtools` takes them for its own (and rejects them):
+
+```sh
+dtools exec mycontainer -- ls -la /data
+```
 
 The process exit code is propagated to the caller.
 
@@ -600,7 +621,7 @@ dtools login -u myuser registry.example.com:5000
 
 | Flag | Short | Default | Description |
 |---|---|---|---|
-| `--username USER` | `-u` | `""` | Registry username (prompted if omitted) |
+| `--username USER` | `-u` | `""` | Registry username (defaults to your local login name) |
 | `--password PASS` | `-p` | `""` | Registry password (prompted if omitted) |
 | `--insecure` | | `false` | Skip TLS certificate verification |
 | `--ca-cert FILE` | | `""` | Custom CA certificate file for the registry |
@@ -662,6 +683,12 @@ dtools env SUBCOMMAND [flags]
 | `--comment TEXT` | `-c` | Free-form comment |
 | `--user USERNAME` | `-u` | Username (stored; currently unused for auto-auth) |
 | `--passwd PASSWORD` | `-p` | Password (encoded at rest; currently unused for auto-auth) |
+
+#### `remove` flags
+
+| Flag | Short | Description |
+|---|---|---|
+| `--registryfile FILE` | `-r` | Path to the registry config file (default: `~/.config/JFG/dtools/defaultRegistry.json`) |
 
 ```sh
 dtools env add registry.example.com:5000 -c "internal registry"
@@ -762,7 +789,42 @@ Generate shell completion scripts.
 ```
 dtools completion bash   > /etc/bash_completion.d/dtools
 dtools completion zsh    > "${fpath[1]}/_dtools"
+
+# Or, for the current session only
+source <(dtools completion zsh)
 ```
+
+Once loaded, TAB completes subcommands and flags, but also the names of the daemon's resources, fetched live on each TAB:
+
+```sh
+dtools push nex<TAB>               # -> dtools push nexus:9820/
+dtools push nexus:9820/forg<TAB>   # -> dtools push nexus:9820/forgejo:44.1.1
+dtools start <TAB>                 # only the stopped containers
+```
+
+| Argument | Completes to | Commands |
+|---|---|---|
+| Container | all containers | `rmc`, `restart`, `rename`, `logs`, `cp`, `container inspect` / `info`, `image commit`, `network connect` / `disconnect` |
+| | stopped (created / exited) containers | `start` |
+| | running or paused containers | `stop`, `kill`, `container port` |
+| | running containers | `pause`, `exec`, `container attach` |
+| | paused containers | `unpause` |
+| Image | the daemon's tagged images (`REPOSITORY:TAG`) | `pull`, `push`, `tag`, `rmi`, `run`, `image save` / `inspect`, `image commit` (new name), `volume backup` / `restore -i` |
+| Network | the daemon's networks | `rmn`, `network connect` / `disconnect` / `inspect`, `run --network` |
+| Volume | the daemon's volumes | `rmv`, `volume inspect` / `backup` / `restore`, `run -v` (as `VOLUME:`) |
+| Resource name | the daemon's resources of `RESOURCE_TYPE` | `blacklist add RESOURCE_TYPE` |
+| | the blacklisted ones of `RESOURCE_TYPE` | `blacklist rmb RESOURCE_TYPE` |
+| Repository | the default registry's catalog | `get tags` |
+
+- The candidates come from the daemon that the command line targets: `dtools -H tcp://myhost:2376 stop <TAB>` lists that host's running containers.
+- When several candidates share a prefix, the shell completes up to it (`nexus:9820/` above), then lists them on the next TAB. Both bash and zsh show each container's image and status next to its name.
+- Commands taking several names (`rmc`, `rmi`, `rmv`, `rmn`, `start`, `stop`...) do not offer the names already typed.
+- `cp` offers `CONTAINER:` (no trailing space, so the container path can be typed right after it) for one argument, and host files for the other. Paths inside a container are not completed.
+- `pull` offers the images already on the daemon (to pull a newer version), not the registry's catalog.
+- Commands that take no resource names (`lsc`, `lsi`, `startall`...) complete nothing, not even file names.
+- When the daemon cannot be reached, TAB simply offers nothing.
+- Scripts installed by earlier versions need not be regenerated: they call back into the `dtools` binary on each TAB, which is where the completion lives.
+- To see what a TAB yields without a shell, run cobra's hidden completion command: `dtools __complete stop ''` prints the candidates, then the completion directive.
 
 ---
 
@@ -786,13 +848,15 @@ dtools lsi --json --file images.json
 
 ## Blacklist feature
 
-The blacklist protects named resources (containers, images, volumes, networks) from being deleted by bulk or sweep operations such as `rms`, `clean`, `prune`, and the `*all` variants.
+The blacklist protects named resources (containers, images, volumes, networks) from being deleted by bulk or sweep operations such as `rms`, `clean` and `volume prune`. It is about removal only: `startall`, `stopall`, `killall` and `restartall` act on every container, blacklisted or not.
 
 Blacklisted resources are stored by name in `~/.config/JFG/dtools/blacklist.json`. The file is created automatically on first use.
 
 A blacklisted resource **will not** be removed by any bulk command unless the `--blacklist` / `-B` flag is explicitly passed. Targeted removal commands (`rmc`, `rmi`, `rmv`, `rmn`) also respect the blacklist by default.
 
-`volume restore` is the exception: it deletes and re-creates the volume only to obtain a clean target for the restored data, so a blacklisted volume is restored anyway, with a warning.
+> **containerd:** the blacklist is only enforced on docker/podman. With the containerd backend, `rmc`, `rmi`, `system rms` and `system clean` remove blacklisted resources too.
+
+`volume restore` is the exception: it only wipes the volume's content to replace it with the archived data, and the volume itself is kept, so a blacklisted volume is restored anyway, with a warning.
 
 ```sh
 # Protect a volume and a container

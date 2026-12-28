@@ -2,7 +2,7 @@ Package: dtools2
 Provides: dtools
 Conflicts: dtools
 Replaces: dtools
-Version: 3.8.0-1
+Version: 3.9.0-1
 Architecture: amd64
 Maintainer: J.F.Gratton <jean-francois@famillegratton.net>
 Description: docker/podman client
